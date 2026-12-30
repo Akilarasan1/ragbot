@@ -1,0 +1,5 @@
+# The rule set this codebase is written against. CI installs an unpinned Ruff, and recent
+# releases enable many more rules by default (import sorting, pyupgrade, bugbear, ...), which
+# flags existing code such as FastAPI's `Depends()` defaults. Widen this list deliberately.
+[lint]
+select = ["E4", "E7", "E9", "F"]

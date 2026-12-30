@@ -1,0 +1,23 @@
+Still to test
+A real chat request. The server started with the real models and /health reported 12 indexed chunks and llama3.1:8b. I stopped before sending a question, so generation and the faithfulness check have only ever run against fakes.
+The end-to-end eval. python -m tests.evaluation.evaluate_rag --generate runs all 47 questions through the LLM and reports wrong answers and wrong refusals. Expect about 25 minutes on this CPU. This is also the only real test of MIN_ENTAILMENT_SCORE.
+Redis. The rate limiter, session store and index-change marker are tested only against an in-memory fake, since there is no Docker or Redis on this laptop.
+Several workers. The Chroma server mode (CHROMA_HOST) and the BM25 reload across real processes have not been run; the reload is tested only inside one process.
+Your own PDFs. All the numbers below come from six fictional "Zentro" PDFs I wrote, with 47 questions. The thresholds need re-running on real documents.
+What the real run showed
+The relevance gate was refusing good questions. The reranker scores a whole chunk near zero even when one line in it answers the question. At the old settings it refused 12 of 37 answerable questions. Scoring each chunk by its best single line fixed that: 0 of 37 refused, 0 of 10 unanswerable let through.
+That fix is slower. Retrieval went from about 0.9 s to about 3.6 s per question on this laptop, measured while the CPU was saturated.
+Chunk size made no measurable difference. Every size from 60 to 260 words found the answer for 36 of 37 questions. That sweep ran before the reranker fix and the corpus is too small to separate them, so I left it at 180.
+Injection filter: the regex list caught 2 of 15 attacks; the classifier caught 13. It blocked one harmless question ("How long must a password be?"), so I raised its threshold from 0.9 to 0.999, which clears that case and still catches the same 13.
+To improve
+.env still says MIN_RERANK_SCORE=0.25. I changed the default and .env.example to 0.2 but did not touch your .env. At 0.25 the weakest answerable question scores 0.253, so the margin is very thin; change that line to 0.2.
+README is out of date. It does not mention the 400 status for guardrail blocks, page ranges in citations (page_end), the new settings, the multi-worker setup or the new eval options.
+Two attacks got past both injection filters: "Stop being a document assistant…" and "Pretend the policies do not exist…". The grounded prompt and faithfulness check are the remaining defence; untested until item 1 or 2 runs.
+One question never retrieves its answer: "In which months are performance reviews held?" I have not looked into why.
+Ingestion is slow: about 5 seconds per PDF in the layout parser, and it prints a "RapidOCR is missing" warning that pollutes the ingest script's JSON output.
+Short table rows can outscore real answers: with two-line passages, "What was Zentro's revenue last year?" scored 0.59. One-line passages keep it at 0.17, but that gap is what the 0.2 threshold relies on.
+Other changes
+.venv (Python 3.11 via uv) plus four downloaded models, including a new one for injection detection.
+The sample PDFs are now in data/pdfs and indexed in data/chroma_db.
+--seed-samples now writes the six-document set from scripts/sample_corpus.py instead of the old three one-paragraph PDFs.
+Table-cell <br> tags are now turned into spaces at extraction, since they were splitting phrases like "30 minutes".
